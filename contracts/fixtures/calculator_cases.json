@@ -1,0 +1,46 @@
+[
+  {
+    "name": "long profit",
+    "entry": "56.90",
+    "exit": "106.90",
+    "lot_size": 50,
+    "lots": 1,
+    "side": "LONG",
+    "fees": "0",
+    "gross": "2500.00",
+    "net": "2500.00"
+  },
+  {
+    "name": "long loss",
+    "entry": "100",
+    "exit": "80",
+    "lot_size": 25,
+    "lots": 2,
+    "side": "LONG",
+    "fees": "20",
+    "gross": "-1000.00",
+    "net": "-1020.00"
+  },
+  {
+    "name": "short profit",
+    "entry": "100",
+    "exit": "80",
+    "lot_size": 25,
+    "lots": 2,
+    "side": "SHORT",
+    "fees": "20",
+    "gross": "1000.00",
+    "net": "980.00"
+  },
+  {
+    "name": "decimal",
+    "entry": "1.05",
+    "exit": "1.10",
+    "lot_size": 75,
+    "lots": 2,
+    "side": "LONG",
+    "fees": "1.25",
+    "gross": "7.50",
+    "net": "6.25"
+  }
+]
