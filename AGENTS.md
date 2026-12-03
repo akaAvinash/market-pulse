@@ -1,0 +1,10 @@
+# Shared rules for both Codex threads
+- Read README, project spec, API contract, QA, review workflow, and memory before changes. Respect ownership boundaries and sync reviewed main between milestones.
+- Build read-only market data software. Never add order APIs, automated trades, credential scraping, session bypass, or claims of profitable signals. No real account actions in tests.
+- Public repo: never commit .env, tokens, broker credentials, private IPs, logs, actual portfolio data, private Finshot code or live market-data dumps. Synthetic fixtures only; do not redistribute broker data. Never log auth headers or URLs containing secrets. Default to mock; real provider requires explicit local setup and entitlement.
+- Use authoritative instrument expiry, strike, lot size and tick size. Never hardcode current exchange schedules or quantities. Separate spot from strike and premium points from index points. Missing data is null, not zero. Do not present simulated/stale data as live.
+- Every change after the initial empty anchor commit uses a branch and PR. No direct pushes to main, force pushes, self-approval, bypass of review, or auto-merge. Request Codex review on each PR and after each change to HEAD; resolve all actionable findings with evidence, rerun checks, and wait for owner merge approval. If unavailable, stop and report review blocker, do not invent a review.
+- Update the owned memory file with commits, tests, limitations and next step; no secrets. Report commands and actual outputs, not claims. Do not edit other thread's files; contract changes require a separate reviewed PR and both threads to sync.
+
+## Codex review priorities
+Flag defects where stale, mock or partial data could look live or generate actionable candidates; options expiry/lot size or spot/premium math is wrong; UI blocks on network; credentials leak or endpoints expose broker data; tests omit negative paths or bypass the frozen contract. Flag look-ahead in regime and ranking calculations. Prefer actionable findings with concrete reproduction. Review only, no unrequested fixes in review.

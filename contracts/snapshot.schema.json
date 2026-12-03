@@ -1,0 +1,495 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "api_version": {
+      "const": "1.0"
+    },
+    "session_id": {
+      "type": "string"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "source": {
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "MOCK",
+        "LIVE",
+        "STALE",
+        "CLOSED",
+        "UNAVAILABLE"
+      ]
+    },
+    "market_session": {
+      "enum": [
+        "OPEN",
+        "CLOSED",
+        "UNKNOWN"
+      ]
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "underlying": {
+      "enum": [
+        "NIFTY",
+        "BANKNIFTY"
+      ]
+    },
+    "expiry": {
+      "type": "string",
+      "format": "date"
+    },
+    "indices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "underlying": {
+            "enum": [
+              "NIFTY",
+              "BANKNIFTY"
+            ]
+          },
+          "spot": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "change": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pct_change": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sparkline": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "underlying",
+          "spot",
+          "change",
+          "pct_change",
+          "sparkline",
+          "as_of"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "spot": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "atm_strike": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "coverage": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "regime": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "BULLISH",
+            "BEARISH",
+            "SIDEWAYS",
+            "UNKNOWN"
+          ]
+        },
+        "strength": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "strength",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "chain": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "strike": {
+            "type": "number"
+          },
+          "ce": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "lot_size": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "tick_size": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "ltp": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "oi": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "oi_change": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "volume": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "pct_change": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "bid": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "ask": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "as_of": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "symbol",
+                  "lot_size",
+                  "tick_size",
+                  "ltp",
+                  "oi",
+                  "oi_change",
+                  "volume",
+                  "pct_change",
+                  "bid",
+                  "ask",
+                  "as_of"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pe": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "lot_size": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "tick_size": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "ltp": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "oi": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "oi_change": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "volume": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "pct_change": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "bid": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "ask": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "as_of": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "symbol",
+                  "lot_size",
+                  "tick_size",
+                  "ltp",
+                  "oi",
+                  "oi_change",
+                  "volume",
+                  "pct_change",
+                  "bid",
+                  "ask",
+                  "as_of"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "strike",
+          "ce",
+          "pe"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "best_ce": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "strike": {
+              "type": "number"
+            },
+            "right": {
+              "enum": [
+                "CE",
+                "PE"
+              ]
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "expiry": {
+              "type": "string",
+              "format": "date"
+            },
+            "score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "label": {
+              "enum": [
+                "DIRECTIONAL",
+                "WATCH_ONLY"
+              ]
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "strike",
+            "right",
+            "symbol",
+            "expiry",
+            "score",
+            "label",
+            "reasons"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "best_pe": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "strike": {
+              "type": "number"
+            },
+            "right": {
+              "enum": [
+                "CE",
+                "PE"
+              ]
+            },
+            "symbol": {
+              "type": "string"
+            },
+            "expiry": {
+              "type": "string",
+              "format": "date"
+            },
+            "score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "label": {
+              "enum": [
+                "DIRECTIONAL",
+                "WATCH_ONLY"
+              ]
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "strike",
+            "right",
+            "symbol",
+            "expiry",
+            "score",
+            "label",
+            "reasons"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "no_trade": {
+      "type": "boolean"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "api_version",
+    "session_id",
+    "sequence",
+    "source",
+    "mode",
+    "market_session",
+    "as_of",
+    "received_at",
+    "underlying",
+    "expiry",
+    "indices",
+    "spot",
+    "atm_strike",
+    "coverage",
+    "regime",
+    "chain",
+    "best_ce",
+    "best_pe",
+    "no_trade",
+    "warnings"
+  ],
+  "additionalProperties": false
+}
