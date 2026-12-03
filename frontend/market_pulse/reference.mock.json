@@ -1,0 +1,391 @@
+{
+  "api_version": "1.0",
+  "session_id": "demo-session",
+  "sequence": 1,
+  "source": "synthetic",
+  "mode": "MOCK",
+  "market_session": "OPEN",
+  "as_of": "2030-01-08T10:00:00+05:30",
+  "received_at": "2030-01-08T10:00:00+05:30",
+  "underlying": "NIFTY",
+  "expiry": "2030-01-08",
+  "indices": [
+    {
+      "underlying": "NIFTY",
+      "spot": 24857.3,
+      "change": 112.45,
+      "pct_change": 0.45,
+      "sparkline": [
+        24800.0,
+        24808.0,
+        24805.0,
+        24818.0,
+        24815.0,
+        24822.0,
+        24816.0,
+        24829.0,
+        24824.0,
+        24835.0,
+        24830.0,
+        24843.0,
+        24836.0,
+        24849.0,
+        24844.0,
+        24857.3
+      ],
+      "as_of": "2030-01-08T10:00:00+05:30"
+    },
+    {
+      "underlying": "BANKNIFTY",
+      "spot": 53248.9,
+      "change": 315.6,
+      "pct_change": 0.6,
+      "sparkline": [
+        53000.0,
+        53025.0,
+        53015.0,
+        53062.0,
+        53051.0,
+        53080.0,
+        53067.0,
+        53102.0,
+        53088.0,
+        53133.0,
+        53116.0,
+        53174.0,
+        53158.0,
+        53215.0,
+        53194.0,
+        53248.9
+      ],
+      "as_of": "2030-01-08T10:00:00+05:30"
+    }
+  ],
+  "spot": 24857.3,
+  "atm_strike": 24850,
+  "coverage": 1,
+  "regime": {
+    "state": "BULLISH",
+    "strength": 75,
+    "reason": "Synthetic demonstration only"
+  },
+  "chain": [
+    {
+      "strike": 24600,
+      "ce": {
+        "symbol": "DEMO-NIFTY-20300108-24600-CE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 285.4,
+        "oi": 721000,
+        "oi_change": 52000,
+        "volume": 15000,
+        "pct_change": 18.4,
+        "bid": 285.35,
+        "ask": 285.45,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      },
+      "pe": {
+        "symbol": "DEMO-NIFTY-20300108-24600-PE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 36.1,
+        "oi": 1840000,
+        "oi_change": 573000,
+        "volume": 15000,
+        "pct_change": -42.3,
+        "bid": 36.05,
+        "ask": 36.15,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      }
+    },
+    {
+      "strike": 24650,
+      "ce": {
+        "symbol": "DEMO-NIFTY-20300108-24650-CE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 235.2,
+        "oi": 864000,
+        "oi_change": 79000,
+        "volume": 15000,
+        "pct_change": 19.1,
+        "bid": 235.15,
+        "ask": 235.25,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      },
+      "pe": {
+        "symbol": "DEMO-NIFTY-20300108-24650-PE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 45.8,
+        "oi": 2033000,
+        "oi_change": 621000,
+        "volume": 15000,
+        "pct_change": -40.1,
+        "bid": 45.75,
+        "ask": 45.85,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      }
+    },
+    {
+      "strike": 24700,
+      "ce": {
+        "symbol": "DEMO-NIFTY-20300108-24700-CE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 188.6,
+        "oi": 1027000,
+        "oi_change": 136000,
+        "volume": 15000,
+        "pct_change": 20.5,
+        "bid": 188.55,
+        "ask": 188.65,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      },
+      "pe": {
+        "symbol": "DEMO-NIFTY-20300108-24700-PE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 58.9,
+        "oi": 2211000,
+        "oi_change": 718000,
+        "volume": 15000,
+        "pct_change": -37.8,
+        "bid": 58.85,
+        "ask": 58.95,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      }
+    },
+    {
+      "strike": 24750,
+      "ce": {
+        "symbol": "DEMO-NIFTY-20300108-24750-CE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 146.9,
+        "oi": 1432000,
+        "oi_change": 241000,
+        "volume": 15000,
+        "pct_change": 21.7,
+        "bid": 146.85,
+        "ask": 146.95,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      },
+      "pe": {
+        "symbol": "DEMO-NIFTY-20300108-24750-PE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 75.95,
+        "oi": 2877000,
+        "oi_change": 896000,
+        "volume": 15000,
+        "pct_change": -35.2,
+        "bid": 75.9,
+        "ask": 76.0,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      }
+    },
+    {
+      "strike": 24800,
+      "ce": {
+        "symbol": "DEMO-NIFTY-20300108-24800-CE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 110.8,
+        "oi": 1896000,
+        "oi_change": 398000,
+        "volume": 15000,
+        "pct_change": 22.9,
+        "bid": 110.75,
+        "ask": 110.85,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      },
+      "pe": {
+        "symbol": "DEMO-NIFTY-20300108-24800-PE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 97.4,
+        "oi": 3298000,
+        "oi_change": 1024000,
+        "volume": 15000,
+        "pct_change": -31.8,
+        "bid": 97.35,
+        "ask": 97.45,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      }
+    },
+    {
+      "strike": 24850,
+      "ce": {
+        "symbol": "DEMO-NIFTY-20300108-24850-CE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 80.25,
+        "oi": 2437000,
+        "oi_change": 421000,
+        "volume": 15000,
+        "pct_change": 24.1,
+        "bid": 80.2,
+        "ask": 80.3,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      },
+      "pe": {
+        "symbol": "DEMO-NIFTY-20300108-24850-PE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 122.6,
+        "oi": 3647000,
+        "oi_change": 1211000,
+        "volume": 15000,
+        "pct_change": -28.4,
+        "bid": 122.55,
+        "ask": 122.65,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      }
+    },
+    {
+      "strike": 24900,
+      "ce": {
+        "symbol": "DEMO-NIFTY-20300108-24900-CE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 56.9,
+        "oi": 3152000,
+        "oi_change": 596000,
+        "volume": 15000,
+        "pct_change": 25.8,
+        "bid": 56.85,
+        "ask": 56.95,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      },
+      "pe": {
+        "symbol": "DEMO-NIFTY-20300108-24900-PE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 122.45,
+        "oi": 4021000,
+        "oi_change": 1380000,
+        "volume": 15000,
+        "pct_change": -25.6,
+        "bid": 122.4,
+        "ask": 122.5,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      }
+    },
+    {
+      "strike": 24950,
+      "ce": {
+        "symbol": "DEMO-NIFTY-20300108-24950-CE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 38.95,
+        "oi": 3871000,
+        "oi_change": 684000,
+        "volume": 15000,
+        "pct_change": 28.2,
+        "bid": 38.9,
+        "ask": 39.0,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      },
+      "pe": {
+        "symbol": "DEMO-NIFTY-20300108-24950-PE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 187.3,
+        "oi": 4298000,
+        "oi_change": 1492000,
+        "volume": 15000,
+        "pct_change": -22.1,
+        "bid": 187.25,
+        "ask": 187.35,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      }
+    },
+    {
+      "strike": 25000,
+      "ce": {
+        "symbol": "DEMO-NIFTY-20300108-25000-CE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 25.8,
+        "oi": 4625000,
+        "oi_change": 710000,
+        "volume": 15000,
+        "pct_change": 28.2,
+        "bid": 25.75,
+        "ask": 25.85,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      },
+      "pe": {
+        "symbol": "DEMO-NIFTY-20300108-25000-PE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 228.9,
+        "oi": 4563000,
+        "oi_change": 1537000,
+        "volume": 15000,
+        "pct_change": -20.1,
+        "bid": 228.85,
+        "ask": 228.95,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      }
+    },
+    {
+      "strike": 25050,
+      "ce": {
+        "symbol": "DEMO-NIFTY-20300108-25050-CE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 16.35,
+        "oi": 5488000,
+        "oi_change": 736000,
+        "volume": 15000,
+        "pct_change": 28.5,
+        "bid": 16.3,
+        "ask": 16.4,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      },
+      "pe": {
+        "symbol": "DEMO-NIFTY-20300108-25050-PE",
+        "lot_size": 50,
+        "tick_size": 0.05,
+        "ltp": 275.1,
+        "oi": 4790000,
+        "oi_change": 1571000,
+        "volume": 15000,
+        "pct_change": -18.3,
+        "bid": 275.05,
+        "ask": 275.15,
+        "as_of": "2030-01-08T10:00:00+05:30"
+      }
+    }
+  ],
+  "best_ce": {
+    "strike": 24900,
+    "right": "CE",
+    "symbol": "DEMO-NIFTY-20300108-24900-CE",
+    "expiry": "2030-01-08",
+    "score": 72,
+    "label": "DIRECTIONAL",
+    "reasons": [
+      "Synthetic ranking example"
+    ]
+  },
+  "best_pe": {
+    "strike": 25000,
+    "right": "PE",
+    "symbol": "DEMO-NIFTY-20300108-25000-PE",
+    "expiry": "2030-01-08",
+    "score": 68,
+    "label": "WATCH_ONLY",
+    "reasons": [
+      "Synthetic opposite-side watch example"
+    ]
+  },
+  "no_trade": false,
+  "warnings": [
+    "SIMULATED DATA \u2014 NOT LIVE",
+    "Illustrative lot size and expiry"
+  ]
+}

@@ -1,9 +1,7 @@
 # Frontend thread memory
-Status: not started.
-Branch/worktree: to be recorded.
-Latest reviewed base SHA: pending.
-Implemented: none.
-Tests/evidence: none.
-Blockers: M0 bootstrap and reviewed contract.
-Next: read assigned prompt and create isolated worktree after bootstrap merge.
-Update after each milestone; no credentials, account data or private paths.
+
+- Branch: feat/frontend-m1, based on merged main 5a969ae.
+- Fixture demo: floating PySide6 window, quote cards, sparkline and regime, expiry selector, option chain with spot and ATM markers, candidates, and local Decimal P&L.
+- Verification: 11 frontend tests passed with the offscreen Qt platform on Windows and Python 3.13.12.
+- Fixture limitations: ten reference strikes on one NIFTY expiry and no BANK NIFTY option chain. Native DPI and multi-monitor behavior still need manual verification.
+- Next: review frontend changes, then wire loopback snapshots in M2 after M1 approval.
