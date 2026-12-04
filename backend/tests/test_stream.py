@@ -67,7 +67,8 @@ def test_opening_ticks_for_both_indices_and_premiums_before_first_candle():
             assert data["as_of"] == opening.isoformat()
             assert data["spot"] == token+100 and data["chain"][0]["ce"]["ltp"] == option+100
             assert data["regime"]["reason"].startswith("WARMUP")
-            assert data["no_trade"] and data["best_ce"] is data["best_pe"] is None
+            assert data["no_trade"] and data["best_ce"]["label"] == "WATCH_ONLY"
+            assert data["best_pe"] is None
         upstream.now += timedelta(seconds=11)
         assert feed.snapshot("NIFTY", None)[1]["mode"] == "STALE"
     finally:
