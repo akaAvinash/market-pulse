@@ -762,8 +762,11 @@ class Window(QWidget):
             "◎  Best Options" + (f"  ({date.fromisoformat(expiry):%d %b %Y})" if expiry else "")
         )
         coverage = data["coverage"]
-        message = f"NO TRADE · {coverage:.0%} fresh quote coverage"
-        self.candidate.setText(message if data["no_trade"] else "")
+        self.candidate.setText("NO TRADE" if data["no_trade"] else "")
+        self.candidate.setToolTip(
+            f"{data['regime']['reason']}\n"
+            f"{coverage:.0%} of listed calls and puts have fresh, usable quotes."
+        )
         self.candidate.setVisible(data["no_trade"])
         for right, (card, title, subtitle, crown) in self.candidate_cards.items():
             candidate = data[f"best_{right.lower()}"]
@@ -773,7 +776,7 @@ class Window(QWidget):
             crown.setText(f"♛ Watch {right}" if candidate and candidate["label"] == "WATCH_ONLY"
                           else f"♛ Best {right}")
             if quote is None:
-                title.setText("No candidate")
+                title.setText(f"No eligible {right}")
                 subtitle.setText("—")
                 card.setToolTip("")
                 continue

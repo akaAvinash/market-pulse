@@ -54,19 +54,27 @@ def test_ranks_each_side_and_preserves_input():
 
 
 @pytest.mark.parametrize("state,session", [
-    ("SIDEWAYS", "OPEN"), ("UNKNOWN", "OPEN"), ("BULLISH", "CLOSED"), ("BEARISH", "UNKNOWN"),
+    ("BULLISH", "CLOSED"), ("BEARISH", "UNKNOWN"),
 ])
 def test_wrong_regime_or_session_suppresses_candidates(state, session):
     result = evaluate(chain(), regime={"state": state}, market_session=session)
     assert result == {"coverage": 1, "best_ce": None, "best_pe": None, "no_trade": True}
 
 
-def test_inadequate_coverage_suppresses_candidates():
+@pytest.mark.parametrize("state", ["SIDEWAYS", "UNKNOWN"])
+def test_open_session_without_direction_shows_both_watch_candidates(state):
+    result = evaluate(chain(), regime={"state": state})
+    assert result["no_trade"]
+    assert result["best_ce"]["label"] == result["best_pe"]["label"] == "WATCH_ONLY"
+
+
+def test_inadequate_coverage_suppresses_directional_candidates():
     rows = chain()
     for row in rows[:3]:
         row["ce"] = None
     result = evaluate(rows)
-    assert result == {"coverage": 0.7, "best_ce": None, "best_pe": None, "no_trade": True}
+    assert result["coverage"] == 0.7 and result["no_trade"]
+    assert result["best_pe"]["label"] == "WATCH_ONLY"
 
 
 @pytest.mark.parametrize("field,value,coverage", [
@@ -87,7 +95,7 @@ def test_ineligible_quote_prevents_directional_rank_with_single_survivor(field, 
     result = evaluate(rows)
     assert result["coverage"] == coverage
     assert result["no_trade"] is True
-    assert result["best_ce"] is None
+    assert result["best_ce"]["label"] == "WATCH_ONLY"
     assert result["best_pe"]["label"] == "WATCH_ONLY"
 
 

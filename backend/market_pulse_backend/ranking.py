@@ -73,7 +73,7 @@ def _percentile(values: Sequence[float]) -> list[float]:
 
 
 def _best(quotes: list[_Quote], *, spot: float, side: str, expiry: str,
-          directional_side: str, config: RankingConfig, simulated: bool) -> dict | None:
+          directional_side: str | None, config: RankingConfig, simulated: bool) -> dict | None:
     eligible = [
         quote for quote in quotes
         if quote.volume >= config.min_volume
@@ -93,8 +93,7 @@ def _best(quotes: list[_Quote], *, spot: float, side: str, expiry: str,
         for ranks in zip(*components)
     ]
     quote, score = min(zip(eligible, scores), key=lambda pair: (-pair[1], pair[0].spread, pair[0].strike))
-    if score < config.min_score:
-        return None
+    directional = side == directional_side and score >= config.min_score
     reasons = [
         "Same-side percentile weights: 35% tight spread, 25% volume, 20% OI, 20% spot proximity",
         f"Relative spread {quote.spread:.2%}; volume {quote.volume}; OI {quote.oi}",
@@ -108,7 +107,7 @@ def _best(quotes: list[_Quote], *, spot: float, side: str, expiry: str,
         "symbol": quote.symbol,
         "expiry": expiry,
         "score": score,
-        "label": "DIRECTIONAL" if side == directional_side else "WATCH_ONLY",
+        "label": "DIRECTIONAL" if directional else "WATCH_ONLY",
         "reasons": reasons,
     }
 
@@ -132,14 +131,18 @@ def rank(chain: Sequence[Mapping], *, spot: float | None, expiry: str | date,
     result = {"coverage": coverage, "best_ce": None, "best_pe": None, "no_trade": True}
     state = regime.get("state") if isinstance(regime, Mapping) else regime
     directional_side = {"BULLISH": "ce", "BEARISH": "pe"}.get(state)
-    if (market_session != "OPEN" or directional_side is None or coverage < config.min_coverage
-            or not _finite_number(spot) or spot <= 0):
+    if market_session != "OPEN" or not _finite_number(spot) or spot <= 0:
         return result
+    if coverage < config.min_coverage:
+        directional_side = None
 
     for side, quotes in applicable.items():
         result[f"best_{side}"] = _best(
             quotes, spot=spot, side=side, expiry=str(expiry),
             directional_side=directional_side, config=config, simulated=simulated,
         )
-    result["no_trade"] = result[f"best_{directional_side}"] is None
+    result["no_trade"] = not any(
+        candidate and candidate["label"] == "DIRECTIONAL"
+        for candidate in (result["best_ce"], result["best_pe"])
+    )
     return result
