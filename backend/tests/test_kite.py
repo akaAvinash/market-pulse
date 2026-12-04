@@ -103,7 +103,7 @@ def test_batch_sizes_and_rate_spacing():
         client.quotes([f"NFO:DEMO{i}" for i in range(501)])
     finally:
         client.close()
-    assert counts == [(0, 500), (1, 1)]
+    assert counts == [(0, 200), (1, 200), (2, 101)]
 
 
 def test_entitlement_failure_discards_upstream_details():

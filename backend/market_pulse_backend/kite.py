@@ -17,7 +17,8 @@ KITE_URL = "https://api.kite.trade"
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
 SPOT_KEYS = {"NIFTY": "NSE:NIFTY 50", "BANKNIFTY": "NSE:NIFTY BANK"}
 OPTION_SYMBOL = re.compile(r"(BANKNIFTY|NIFTY)\d[A-Z0-9]*?(CE|PE)")
-QUOTE_BATCH_SIZE = 500
+# Keep encoded quote URLs short even when option symbols are long.
+QUOTE_BATCH_SIZE = 200
 
 
 class KiteError(Exception):
