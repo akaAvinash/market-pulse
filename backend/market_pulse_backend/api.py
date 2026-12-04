@@ -1,4 +1,5 @@
 import json
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date
 from threading import Lock
@@ -12,6 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, BeforeValidator
 from starlette.exceptions import HTTPException
 
+from .live import LiveFeed
 from .provider import MarketDataProvider, SyntheticProvider
 from .ranking import rank
 from .regime import classify_regime
@@ -38,15 +40,15 @@ class ProviderUnavailable(Exception):
 class Health(BaseModel):
     status: Literal["ok"] = "ok"
     version: Literal["1.0"] = "1.0"
-    mode: Literal["MOCK"] = "MOCK"
+    mode: Literal["MOCK", "LIVE"] = "MOCK"
 
 
 class Expiries(BaseModel):
     underlying: Underlying
     expiries: tuple[date, ...]
     as_of: str
-    source: Literal["synthetic"] = "synthetic"
-    mode: Literal["MOCK"] = "MOCK"
+    source: Literal["synthetic", "kite"] = "synthetic"
+    mode: Literal["MOCK", "LIVE", "STALE", "CLOSED", "UNAVAILABLE"] = "MOCK"
 
 
 @dataclass(frozen=True)
@@ -110,10 +112,23 @@ def error(status: int, code: str, message: str, *, retryable: bool = False) -> J
     )
 
 
-def create_app(provider: MarketDataProvider | None = None) -> FastAPI:
+def create_app(provider: MarketDataProvider | None = None, *, live: LiveFeed | None = None) -> FastAPI:
+    if provider is not None and live is not None:
+        raise ValueError("Choose a single feed.")
+    cache = None if live is not None else ReplayCache(provider if provider is not None else SyntheticProvider())
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        if live is not None:
+            live.start()
+        try:
+            yield
+        finally:
+            if live is not None:
+                live.close()
+
     app = FastAPI(title="Market Pulse", version="1.0", docs_url=None,
-                  redoc_url=None, openapi_url=None)
-    cache = ReplayCache(provider if provider is not None else SyntheticProvider())
+                  redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_query(_request: Request, _exc: RequestValidationError):
@@ -126,16 +141,24 @@ def create_app(provider: MarketDataProvider | None = None) -> FastAPI:
     @app.get("/api/v1/health")
     def health(response: Response) -> Health:
         response.headers.update(NO_STORE)
-        return Health()
+        return Health(mode="LIVE" if live is not None else "MOCK")
 
     @app.get("/api/v1/expiries")
     def expiries(underlying: Underlying, response: Response) -> Expiries:
-        replay = load_replay()
         response.headers.update(NO_STORE)
+        if live is not None:
+            result = live.expiries(underlying)
+            if result is None:
+                raise ProviderUnavailable
+            as_of, available, mode = result
+            return Expiries(underlying=underlying, expiries=available, as_of=as_of,
+                            mode=mode, source="kite")
+        replay = load_replay()
         return Expiries(underlying=underlying, expiries=replay.expiries[underlying],
                         as_of=replay.as_of)
 
     def load_replay() -> Replay:
+        assert cache is not None
         try:
             return cache.get()
         except Exception as exc:
@@ -143,11 +166,18 @@ def create_app(provider: MarketDataProvider | None = None) -> FastAPI:
 
     @app.exception_handler(ProviderUnavailable)
     async def provider_unavailable(_request: Request, _exc: Exception):
-        return error(503, "PROVIDER_UNAVAILABLE", "Synthetic feed temporarily unavailable.",
-                     retryable=True)
+        return error(503, "PROVIDER_UNAVAILABLE", "Market data feed unavailable.",
+                     retryable=live is None or not live.denied)
 
     @app.get("/api/v1/snapshot", response_model=None)
     def snapshot(underlying: Underlying, expiry: ExpiryDate | None = None) -> Response:
+        if live is not None:
+            status, data = live.snapshot(underlying, expiry)
+            if status == 200:
+                return JSONResponse(data, headers=NO_STORE)
+            if status == 404:
+                return error(404, "UNKNOWN_EXPIRY", "The expiry is unavailable for this index.")
+            raise ProviderUnavailable
         replay = load_replay()
         if expiry is not None and expiry not in replay.expiries[underlying]:
             return error(404, "UNKNOWN_EXPIRY", "The expiry is unavailable for this index.")

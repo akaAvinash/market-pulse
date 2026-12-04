@@ -129,5 +129,7 @@ def test_default_bind_and_reject_live_mode(monkeypatch):
     monkeypatch.delenv("MARKET_PULSE_PORT", raising=False)
     assert Config.from_environment() == Config(host="127.0.0.1", port=8765)
     monkeypatch.setenv("MARKET_PULSE_MODE", "LIVE")
-    with pytest.raises(ValueError, match="Only MOCK"):
+    monkeypatch.delenv("KITE_API_KEY", raising=False)
+    monkeypatch.delenv("KITE_ACCESS_TOKEN", raising=False)
+    with pytest.raises(ValueError, match="LIVE mode requires"):
         Config.from_environment()
