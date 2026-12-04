@@ -14,3 +14,5 @@ Revision `a72ef63` passed 90 Windows tests, contract validation, both packaged m
 ## Watch candidates
 
 The `feat/always-show-watch-options` branch displays the highest-scoring eligible call and put during a fresh open session. Sideways trends, limited quote coverage and low scores permit watch labels only. The no-trade tooltip explains quote coverage. Verify the reviewed release on Windows before promotion.
+
+The fix/kite-quote-batches branch caps REST quote batches at 200 after live diagnostics found HTTP 400 on a larger batch with a valid session. Live REST refresh returned both chains. All 91 tests and contract validation passed. Next is Codex review and owner merge approval.
