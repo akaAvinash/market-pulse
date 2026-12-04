@@ -1,5 +1,7 @@
 # Market Pulse desktop frontend
 
+For the integrated app and Kite Session workflow, see [Windows desktop release](../release/README.md). The standalone fixture widget below remains available for UI development.
+
 The fixture-powered Windows demo runs locally with Python and PySide6. It needs no backend, broker connection or credentials.
 
 From the repository root in PowerShell:

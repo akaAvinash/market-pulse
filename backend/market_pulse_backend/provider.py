@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import date, datetime, timedelta
 import json
+import sys
 from pathlib import Path
 from typing import Protocol
 
@@ -10,7 +11,8 @@ from .regime import Bar
 
 
 _REPLAY_FIXTURE = (
-    Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "snapshot.mock.json"
+    Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+    / "contracts" / "fixtures" / "snapshot.mock.json"
 )
 
 
