@@ -90,6 +90,9 @@ def _adx(bars: Sequence[Bar]) -> float:
     return _smooth(dx, PERIOD, 1 / PERIOD)[-1]
 
 
+OPENING_WARMUP = timedelta(minutes=30)
+
+
 def classify_regime(
     bars_5m: Iterable[Bar],
     bars_15m: Iterable[Bar],
@@ -97,7 +100,7 @@ def classify_regime(
     as_of: datetime,
     session: str,
     session_open: datetime | None,
-    warmup: timedelta = timedelta(minutes=30),
+    warmup: timedelta = OPENING_WARMUP,
     stale_after: timedelta = timedelta(minutes=5),
 ) -> Regime:
     """Classify using only candles whose end is at or before the watermark.

@@ -17,7 +17,7 @@ KITE_URL = "https://api.kite.trade"
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
 SPOT_KEYS = {"NIFTY": "NSE:NIFTY 50", "BANKNIFTY": "NSE:NIFTY BANK"}
 OPTION_SYMBOL = re.compile(r"(BANKNIFTY|NIFTY)\d[A-Z0-9]*?(CE|PE)")
-QUOTE_BATCH_SIZE = 200
+QUOTE_BATCH_SIZE = 500
 
 
 class KiteError(Exception):
@@ -245,6 +245,22 @@ class KiteClient:
                 bars[closed_at] = bar
         return tuple(bars[key] for key in sorted(bars))
 
+    def daily_records(self, token: int, first: date, last: date, *, with_oi=False):
+        data = self._data(f"/instruments/historical/{token}/day", {
+            "from": f"{first} 00:00:00", "to": f"{last} 23:59:59", "oi": int(with_oi),
+        })
+        records = data.get("candles")
+        if not isinstance(records, list):
+            raise KiteError("Kite daily history is unavailable.", retryable=True)
+        days = {}
+        for row in records:
+            if not isinstance(row, list) or len(row) < 6:
+                continue
+            stamp = exchange_time(row[0])
+            if stamp and first <= stamp.date() <= last and number(row[4], positive=True):
+                days[stamp.date()] = quantity(row[6]) if len(row) > 6 else None
+        return days
+
 @dataclass(frozen=True)
 class MarketRead:
     """One batch-complete read for the live cache to publish."""
@@ -266,6 +282,10 @@ def read_market(client: KiteClient, options: tuple[Option, ...], underlying: str
     received_at = now().astimezone(IST)
     if expiry < received_at.date():
         raise ValueError("The selected instrument expiry is unavailable.")
+    return normalize_market(selected, quotes, received_at)
+
+
+def normalize_market(selected, quotes, received_at):
     indices = []
     spot_tokens = {}
     for name, key in SPOT_KEYS.items():

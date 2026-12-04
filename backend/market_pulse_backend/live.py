@@ -8,9 +8,10 @@ from random import uniform
 from threading import Event, Lock, Thread
 from uuid import uuid4
 
-from .kite import IST, SPOT_KEYS, KiteClient, KiteError, MarketRead, exchange_time, read_market
+from .kite import (IST, SPOT_KEYS, KiteClient, KiteError, MarketRead, exchange_time,
+                   normalize_market, normalize_option, prices, read_market)
 from .ranking import rank
-from .regime import classify_regime
+from .regime import OPENING_WARMUP, classify_regime
 
 STALE_AFTER = timedelta(seconds=10)
 UNKNOWN = {"state": "UNKNOWN", "strength": None, "reason": "Session or quote freshness unavailable"}
@@ -20,7 +21,7 @@ UNKNOWN = {"state": "UNKNOWN", "strength": None, "reason": "Session or quote fre
 class Sessions:
     """Only supplied, verified dates establish exchange state."""
 
-    dates: dict[date, tuple[datetime, datetime] | None]
+    dates: dict[date, tuple[datetime, ...] | None]
 
     @classmethod
     def from_file(cls, path: Path | None):
@@ -32,26 +33,39 @@ class Sessions:
                 if period is None:
                     dates[day] = None
                     continue
-                start, end = (datetime.fromisoformat(stamp) for stamp in period)
-                if (start.utcoffset() != IST.utcoffset(None)
-                        or end.utcoffset() != IST.utcoffset(None)
-                        or start.date() != day or end.date() != day or start >= end):
+                if not isinstance(period, list) or len(period) not in (2, 3):
+                    raise ValueError("Expected session open, close and optional expiring-contract close.")
+                times = tuple(datetime.fromisoformat(stamp) for stamp in period)
+                start, end = times[:2]
+                if (any(t.utcoffset() != IST.utcoffset(None) or t.date() != day for t in times)
+                        or start >= end or len(times) == 3 and not start < times[2] <= end):
                     raise ValueError("Session periods must be ordered and use the dated IST offset.")
-                dates[day] = (start, end)
+                dates[day] = times
         return cls(dates)
 
-    def state(self, now: datetime):
+    def state(self, now: datetime, expiry: date | None = None):
         if now.date() not in self.dates:
             return "UNKNOWN", None
         period = self.dates[now.date()]
-        if period is not None and period[0] <= now < period[1]:
-            return "OPEN", period[0]
+        if period is not None:
+            close = period[2] if expiry == now.date() and len(period) == 3 else period[1]
+            if period[0] <= now < close:
+                return "OPEN", period[0]
         return "CLOSED", None
 
 
 class LiveFeed:
-    def __init__(self, client: KiteClient, sessions: Sessions, *, now=lambda: datetime.now(IST)):
+    @classmethod
+    def for_kite(cls, key, access_token, sessions):
+        from .stream import QuoteStream
+        return cls(KiteClient(key, access_token), sessions, stream=QuoteStream(key, access_token))
+
+    def __init__(self, client: KiteClient, sessions: Sessions, *, now=lambda: datetime.now(IST), stream=None):
         self.client = client
+        self.stream = stream
+        self.scopes = {}
+        self.spot_tokens = {}
+        self.stream_cache = {}
         self.sessions = sessions
         self.now = now
         self.session_id = str(uuid4())
@@ -65,17 +79,24 @@ class LiveFeed:
         self.selected = {}
         self.snapshots = {}
         self.histories = {}
+        self.previous_session = {}
+        self.previous_oi = {}
+        self.next_oi_attempt = {}
         self.sequence = 0
         self.failed = set()
         self.denied = False
 
     def start(self):
+        if self.stream:
+            self.stream.start()
         self.thread.start()
 
     def close(self):
         self.stop.set()
         self.client.stop.set()
         self.thread.join()
+        if self.stream:
+            self.stream.close()
         self.client.close()
 
     def _run(self):
@@ -113,7 +134,7 @@ class LiveFeed:
         with self.lock:
             if self.denied or self.master_day != day:
                 return None
-            state, _ = self.sessions.state(now)
+            state, _ = self.sessions.state(now, self.selected.get(underlying))
             snapshot = self.snapshots.get(underlying)
             if state == "CLOSED":
                 mode = "CLOSED"
@@ -140,21 +161,16 @@ class LiveFeed:
             snapshot = self.snapshots.get(underlying)
             if snapshot is None or snapshot["expiry"] != expiry.isoformat():
                 return 503, None
+            if self.stream:
+                snapshot = self._stream_snapshot(underlying, expiry, snapshot, now)
             data = dict(snapshot)
             failed = underlying in self.failed
-        state, _ = self.sessions.state(now)
+            if self.previous_oi:
+                data["chain"] = self._with_oi_change(data["chain"], now.date())
+        state, _ = self.sessions.state(now, expiry)
         as_of = datetime.fromisoformat(data["as_of"])
-        for right in ("ce", "pe"):
-            candidate = data[f"best_{right}"]
-            if candidate:
-                quote = next(row[right] for row in data["chain"]
-                             if row["strike"] == candidate["strike"])
-                if now - datetime.fromisoformat(quote["as_of"]) > STALE_AFTER:
-                    data[f"best_{right}"] = None
-        data["no_trade"] = all(
-            candidate is None or candidate["label"] != "DIRECTIONAL"
-            for candidate in (data["best_ce"], data["best_pe"])
-        )
+        data.update(rank(data["chain"], spot=data["spot"], expiry=expiry, regime=data["regime"],
+                         as_of=now, market_session=state if data["mode"] == "LIVE" else "UNKNOWN"))
         if data["mode"] == "UNAVAILABLE":
             data["market_session"] = state
         elif failed or state == "UNKNOWN" or (state == "OPEN" and now - as_of > STALE_AFTER):
@@ -179,11 +195,22 @@ class LiveFeed:
                 if self.master_day != now.date() or self.options != options:
                     self.snapshots.clear()
                     self.histories.clear()
+                    self.previous_session.clear()
+                    self.previous_oi.clear()
+                    self.next_oi_attempt.clear()
+                    self.scopes.clear()
+                    self.spot_tokens.clear()
+                    self.stream_cache.clear()
+                    if self.stream:
+                        self.stream.subscribe({})
                 self.options = options
                 self.master_day = now.date()
                 self.master_as_of = self.now().isoformat()
                 self.reload_master = False
         complete = True
+        pending = []
+        if self.stream:
+            self._subscribe_scopes(now)
         for underlying in SPOT_KEYS:
             if self.stop.is_set():
                 break
@@ -197,7 +224,7 @@ class LiveFeed:
                     self.selected[underlying] = expiry
             try:
                 market = read_market(self.client, self.options, underlying, expiry, now=self.now)
-                snapshot = self._build(market, underlying, expiry)
+                pending.append((underlying, expiry, market))
             except ValueError:
                 complete = False
                 continue
@@ -207,12 +234,129 @@ class LiveFeed:
                     raise
                 complete = False
                 continue
+        # Both subscriptions and initial snapshots are ready before any candle requests.
+        for underlying, expiry, market in pending:
+            snapshot = self._build(market, underlying, expiry)
             with self.lock:
                 if self.selected[underlying] == expiry:
                     self.sequence += 1
                     self.snapshots[underlying] = {**snapshot, "sequence": self.sequence}
                     self.failed.discard(underlying)
+        if self.stream:
+            for underlying, expiry, market in pending:
+                if not self.stop.is_set():
+                    self._backfill_oi(underlying, market)
         return complete
+
+    def _subscribe_scopes(self, now):
+        with self.lock:
+            selected = {}
+            for name in SPOT_KEYS:
+                dates = self._dates(name, now.date())
+                if dates:
+                    expiry = self.selected.get(name)
+                    selected[name] = expiry if expiry in dates else dates[0]
+                    self.selected[name] = selected[name]
+            if (self.spot_tokens.keys() == SPOT_KEYS.keys() and
+                    all(self.scopes.get(name) and self.scopes[name][0].expiry == expiry
+                        for name, expiry in selected.items())):
+                return
+        # Discover spot tokens with a small request before waiting for any full-chain REST batch.
+        seeds = self.client.quotes(SPOT_KEYS.values())
+        received = self.now()
+        with self.lock:
+            for name, expiry in selected.items():
+                if self.selected[name] != expiry:
+                    continue
+                options = tuple(o for o in self.options if o.underlying == name and o.expiry == expiry)
+                self.scopes[name] = options
+                market = normalize_market(options, seeds, received)
+                self.spot_tokens.update(market.spot_tokens)
+                if name not in self.snapshots or self.snapshots[name]["expiry"] != expiry.isoformat():
+                    snapshot = self._build(market, name, expiry, cached_only=True)
+                    self.sequence += 1
+                    self.snapshots[name] = {**snapshot, "sequence": self.sequence}
+            symbols = {token: SPOT_KEYS[name] for name, token in self.spot_tokens.items()}
+            symbols.update({o.token: o.quote_key for scope in self.scopes.values() for o in scope})
+            self.stream.subscribe(symbols)
+
+    def _backfill_oi(self, underlying, market):
+        now = market.received_at
+        token = market.spot_tokens.get(underlying)
+        spot = next(index["spot"] for index in market.indices if index["underlying"] == underlying)
+        if not token or spot is None or now < self.next_oi_attempt.get(underlying, now):
+            return
+        try:
+            if underlying not in self.previous_session:
+                days = self.client.daily_records(token, now.date() - timedelta(days=15),
+                                                 now.date() - timedelta(days=1))
+                previous = max(days, default=None)
+                if previous is None:
+                    self.next_oi_attempt[underlying] = now + timedelta(minutes=5)
+                    return
+                self.previous_session[underlying] = previous
+            previous = self.previous_session[underlying]
+            pending = (opt for opt in self.scopes.get(underlying, ()) if opt.symbol not in self.previous_oi)
+            option = min(pending, key=lambda opt: abs(opt.strike - spot), default=None)
+            if option:
+                records = self.client.daily_records(option.token, previous, previous, with_oi=True)
+                with self.lock:
+                    self.previous_oi[option.symbol] = records.get(previous)
+        except KiteError:
+            self.next_oi_attempt[underlying] = now + timedelta(minutes=1)
+
+    def _with_oi_change(self, chain, day):
+        def with_change(side):
+            if not side or side["oi"] is None or exchange_time(side["as_of"]).date() != day:
+                return side
+            baseline = self.previous_oi.get(side["symbol"])
+            return side if baseline is None else {**side, "oi_change": side["oi"] - baseline}
+
+        return [{**row, "ce": with_change(row["ce"]), "pe": with_change(row["pe"])} for row in chain]
+
+    def _stream_snapshot(self, underlying, expiry, base, now):
+        revision, ticks = self.stream.latest()
+        key = (base["sequence"], revision)
+        cached = self.stream_cache.get(underlying)
+        if cached and cached[0] == key:
+            return cached[1]
+        if not ticks:
+            return base
+        indices = []
+        received = datetime.fromisoformat(base["received_at"])
+        used = False
+        for original in base["indices"]:
+            index = dict(original)
+            tick = ticks.get(self.spot_tokens.get(index["underlying"]))
+            if tick and (not index["as_of"] or tick[0]["timestamp"] >= index["as_of"]):
+                raw, arrived = tick
+                spot, change, percent = prices(raw)
+                index.update(spot=spot, change=change, pct_change=percent, as_of=raw["timestamp"])
+                received = max(received, arrived)
+                used = True
+            indices.append(index)
+        rows = {row["strike"]: dict(row) for row in base["chain"]}
+        for option in self.scopes.get(underlying, ()):
+            if option.expiry != expiry:
+                continue
+            row = rows.setdefault(option.strike, {"strike": option.strike, "ce": None, "pe": None})
+            side = option.right.lower()
+            tick = ticks.get(option.token)
+            old = row[side]
+            if tick and (not old or tick[0]["timestamp"] >= old["as_of"]):
+                raw, arrived = tick
+                row[side] = normalize_option(option, raw, arrived)
+                received = max(received, arrived)
+                used = True
+        if not used:
+            return base
+        market = MarketRead(received, indices, [rows[strike] for strike in sorted(rows)], self.spot_tokens)
+        result = self._build(market, underlying, expiry, cached_only=True, evaluate_at=now)
+        self.sequence += 1
+        result["sequence"] = self.sequence
+        result["warnings"].append("Kite WebSocket price updates")
+        self.stream_cache[underlying] = (key, result)
+        return result
 
     def _history(self, underlying, token, quote_at):
         if token is None:
@@ -227,9 +371,9 @@ class LiveFeed:
         self.histories[underlying] = (key, bars)
         return bars
 
-    def _build(self, market: MarketRead, underlying: str, expiry: date):
-        now = market.received_at
-        state, opened_at = self.sessions.state(now)
+    def _build(self, market: MarketRead, underlying: str, expiry: date, *, cached_only=False, evaluate_at=None):
+        now = evaluate_at or market.received_at
+        state, opened_at = self.sessions.state(now, expiry)
         index = next(quote for quote in market.indices if quote["underlying"] == underlying)
         spot = index["spot"]
         quote_at = exchange_time(index["as_of"]) if spot is not None else None
@@ -241,10 +385,12 @@ class LiveFeed:
             quote_at or newest_option or now
         )
         mode = "UNAVAILABLE"
+        if newest_option and not quote_at:
+            mode = "STALE" if state != "CLOSED" else "CLOSED"
         if quote_at and newest_option:
             if state == "CLOSED":
                 mode = "CLOSED"
-            elif state == "OPEN" and now - watermark <= STALE_AFTER:
+            elif state == "OPEN" and opened_at <= watermark <= now and now - watermark <= STALE_AFTER:
                 mode = "LIVE"
             else:
                 mode = "STALE"
@@ -252,14 +398,16 @@ class LiveFeed:
         warnings = []
         if mode == "LIVE":
             try:
-                bars_5m, bars_15m = self._history(underlying, market.spot_tokens.get(underlying), quote_at)
+                if cached_only or quote_at - opened_at < OPENING_WARMUP:
+                    history = self.histories.get(underlying)
+                    bars_5m, bars_15m = history[1] if history else ((), ())
+                else:
+                    bars_5m, bars_15m = self._history(underlying, market.spot_tokens.get(underlying), quote_at)
                 regime = classify_regime(bars_5m, bars_15m, as_of=quote_at, session=state,
                                          session_open=opened_at)
                 index["sparkline"] = [bar.close for bar in bars_5m[-20:] if bar.end <= quote_at]
-            except KiteError as exc:
-                if not exc.retryable:
-                    raise
-                warnings.append("Kite candle history is temporarily unavailable")
+            except KiteError:
+                warnings.append("Kite candle history is unavailable")
         rankings = rank(market.chain, spot=spot, expiry=expiry, regime=regime, as_of=now,
                         market_session=state if mode == "LIVE" else "UNKNOWN")
         if state == "UNKNOWN":
@@ -277,7 +425,7 @@ class LiveFeed:
             "api_version": "1.0", "session_id": self.session_id, "source": "kite",
             "mode": mode, "market_session": state, "underlying": underlying,
             "expiry": expiry.isoformat(), "as_of": watermark.isoformat(),
-            "received_at": now.isoformat(), "indices": market.indices,
+            "received_at": market.received_at.isoformat(), "indices": market.indices,
             "spot": spot, "atm_strike": atm, "chain": chain, "regime": regime,
             "warnings": warnings, **rankings,
         }

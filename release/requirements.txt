@@ -1,0 +1,4 @@
+-r ../frontend/requirements.txt
+-r ../backend/requirements.txt
+keyring>=25,<26
+pyinstaller>=6.21,<7
