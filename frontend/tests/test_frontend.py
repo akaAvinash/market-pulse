@@ -66,3 +66,16 @@ def test_reference_controls(qtbot):
     window.index_tabs.button(1).click()
     assert window.index.currentData() == "BANKNIFTY"
     assert window.table.rowCount() == 0
+
+
+def test_contract_lot_size_drives_visible_quantity(qtbot):
+    window = Window(FixtureSource())
+    qtbot.addWidget(window)
+    calculator = window.calculator
+    calculator.select({"symbol": "NIFTY-SAMPLE", "lot_size": 65, "ltp": 56.9},
+                      "2030-01-08", simulated=False)
+    assert calculator.quantity.text() == "Qty 65"
+    assert calculator.values[2].text() == "+₹3,250.00"
+    calculator.lots.setValue(2)
+    assert calculator.quantity.text() == "Qty 130"
+    assert calculator.values[2].text() == "+₹6,500.00"

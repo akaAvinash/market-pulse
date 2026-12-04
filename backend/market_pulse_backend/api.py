@@ -2,6 +2,7 @@ import json
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date
+from secrets import compare_digest
 from threading import Lock
 from types import MappingProxyType
 from typing import Annotated, Literal, Mapping
@@ -112,7 +113,8 @@ def error(status: int, code: str, message: str, *, retryable: bool = False) -> J
     )
 
 
-def create_app(provider: MarketDataProvider | None = None, *, live: LiveFeed | None = None) -> FastAPI:
+def create_app(provider: MarketDataProvider | None = None, *, live: LiveFeed | None = None,
+               local_key: str | None = None) -> FastAPI:
     if provider is not None and live is not None:
         raise ValueError("Choose a single feed.")
     cache = None if live is not None else ReplayCache(provider if provider is not None else SyntheticProvider())
@@ -129,6 +131,16 @@ def create_app(provider: MarketDataProvider | None = None, *, live: LiveFeed | N
 
     app = FastAPI(title="Market Pulse", version="1.0", docs_url=None,
                   redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    if local_key is not None:
+        expected = local_key.encode("ascii")
+
+        @app.middleware("http")
+        async def authorize_desktop(request: Request, call_next):
+            actual = request.headers.get("X-Market-Pulse-Session", "").encode("utf-8")
+            if not compare_digest(actual, expected):
+                return error(403, "LOCAL_SESSION_REQUIRED", "Local desktop session required.")
+            return await call_next(request)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_query(_request: Request, _exc: RequestValidationError):

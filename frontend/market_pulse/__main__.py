@@ -1,7 +1,7 @@
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
-from PySide6.QtCore import QPointF, QSettings, Qt, QTimer
+from PySide6.QtCore import QPointF, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout,
@@ -203,6 +203,7 @@ class Calculator(QFrame):
         self.side.addItems(["Long", "Short"])
         self.lot_size = QSpinBox()
         self.lots = QSpinBox()
+        self.lots.setToolTip("Number of lots. Total quantity = lots × units per lot.")
         for spin in (self.lot_size, self.lots):
             spin.setRange(1, 1_000_000)
         fields = QGridLayout()
@@ -235,9 +236,12 @@ class Calculator(QFrame):
             results.addWidget(tile, 1)
         self.content.addLayout(results, 1)
         footer = QHBoxLayout()
-        self.selection = label("☷  Lot Size: manual demo", "muted")
+        self.selection = label("☷  Demo lot: manual", "muted")
+        self.quantity = label("Qty —", "accent")
+        self.quantity.setToolTip("Total option quantity across all lots")
         self.selection.setWordWrap(True)
         footer.addWidget(self.selection, 1)
+        footer.addWidget(self.quantity)
         self.details_button = QPushButton("ⓘ")
         self.details_button.setAccessibleName("Calculator details")
         self.details_button.setToolTip("Position, charges and net P&L")
@@ -276,11 +280,14 @@ class Calculator(QFrame):
         self.value.setAccessibleName(self.value_caption.text())
         self.recalculate()
 
-    def select(self, quote, expiry):
+    def select(self, quote, expiry, *, simulated=True):
         lot = quote["lot_size"]
-        self.selection.setToolTip(quote["symbol"])
+        self.selection.setToolTip(quote["symbol"] + (" · simulated" if simulated else ""))
         expiry_label = date.fromisoformat(expiry).strftime("%d %b %Y (%a)")
-        self.selection.setText(f"☷  Lot Size: {lot or 'manual demo'}  │  Expiry: {expiry_label}")
+        lot_label = "Demo lot" if simulated else "Lot size"
+        if lot is None:
+            lot_label = "Manual demo lot"
+        self.selection.setText(f"☷  {lot_label}: {lot or 'manual'}  │  Expiry: {expiry_label}")
         self.lot_size.setReadOnly(lot is not None)
         self.lot_size.setValue(lot or 1)
         self.entry.setText("" if quote["ltp"] is None else f"{quote['ltp']:.2f}")
@@ -294,11 +301,13 @@ class Calculator(QFrame):
         except ValueError as error:
             for value in self.values:
                 value.setText("—")
+            self.quantity.setText("Qty —")
             self.error.setText(str(error))
             self.error.show()
             self.summary.clear()
             return
         self.error.hide()
+        self.quantity.setText(f"Qty {result.quantity:,}")
         for index, (widget, amount) in enumerate(zip(self.values, (result.exit, result.per_lot, result.gross))):
             sign = "+" if index and amount > 0 else "−" if amount < 0 else ""
             widget.setText(f"{sign}₹{abs(amount):,.2f}")
@@ -314,7 +323,9 @@ class Calculator(QFrame):
 
 
 class Window(QWidget):
-    def __init__(self, source: SnapshotSource):
+    feed_requested = Signal(bool)
+
+    def __init__(self, source: SnapshotSource | None):
         super().__init__()
         self.source = source
         self.settings = QSettings("Market Pulse", "Desktop")
@@ -344,6 +355,9 @@ class Window(QWidget):
             button.clicked.connect(lambda checked=False, name=title: self.focus_section(name))
             header.addWidget(button)
         header.addStretch()
+        self.session_button = QPushButton("Kite Session")
+        self.session_button.hide()
+        header.addWidget(self.session_button)
         header.addWidget(label("⚲  Always on Top"))
         self.pin = QPushButton("●")
         self.pin.setObjectName("pinToggle")
@@ -407,6 +421,10 @@ class Window(QWidget):
             "OI (L)", "Chg OI (L)", "LTP", "Δ%", "Strike",
             "LTP", "Δ%", "Chg OI (L)", "OI (L)",
         ])
+        for column in (1, 7):
+            self.table.horizontalHeaderItem(column).setToolTip(
+                "Change in open interest since the previous close. A dash means no baseline is available."
+            )
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(31)
@@ -478,7 +496,11 @@ class Window(QWidget):
         self.grip.raise_()
         self.index.currentIndexChanged.connect(self.update_expiries)
         self.expiry.currentIndexChanged.connect(lambda: self.refresh(center=True))
-        self.update_expiries()
+        self.set_expiries(())
+        if source is None:
+            self.clear_snapshot("Connecting")
+        else:
+            self.update_expiries()
         candidate = self.data["best_ce"]
         if candidate:
             row = next((row for row in self.rows if row["strike"] == candidate["strike"]), None)
@@ -525,21 +547,48 @@ class Window(QWidget):
         super().closeEvent(event)
 
     def update_expiries(self):
+        if self.source is None:
+            self.set_expiries(())
+        else:
+            self.set_expiries(self.source.expiries(self.index.currentData()))
+        self.refresh(center=True)
+
+    def set_expiries(self, dates, selected=None):
         self.expiry.blockSignals(True)
         self.expiry.clear()
-        dates = sorted(self.source.expiries(self.index.currentData()))
+        dates = sorted(dates)
         for expiry in dates:
             self.expiry.addItem(date.fromisoformat(expiry).strftime("%d %b %Y (%a)"), expiry)
         if not dates:
-            self.expiry.addItem("No demo expiries", None)
+            self.expiry.addItem("No expiries", None)
+        if selected in dates:
+            self.expiry.setCurrentIndex(dates.index(selected))
         self.expiry.setEnabled(bool(dates))
         self.expiry.blockSignals(False)
-        self.refresh(center=True)
 
     def refresh(self, *, center=False):
+        if self.source is None:
+            self.feed_requested.emit(center)
+        else:
+            data = self.source.snapshot(self.index.currentData(), self.expiry.currentData())
+            self.render_snapshot(data, center=center)
+
+    def clear_snapshot(self, message):
+        self.render_snapshot({
+            "underlying": self.index.currentData(), "expiry": None, "indices": [
+                {"underlying": name, "spot": None, "change": None,
+                 "pct_change": None, "sparkline": []} for name in ("NIFTY", "BANKNIFTY")
+            ],
+            "spot": None, "atm_strike": None, "chain": [], "best_ce": None, "best_pe": None,
+            "no_trade": True, "market_session": "UNKNOWN", "source": "loopback",
+            "mode": "UNAVAILABLE", "as_of": None, "coverage": 0,
+            "regime": {"state": "UNKNOWN", "strength": None, "reason": message},
+        })
+        self.chain_status.setText(message)
+
+    def render_snapshot(self, data, *, center=False):
         scroll = self.table.verticalScrollBar().value()
-        self.data = self.source.snapshot(self.index.currentData(), self.expiry.currentData())
-        data = self.data
+        self.data = data
         self.render_cards(data)
         self.rows = sorted(data["chain"], key=lambda row: row["strike"])
         self.atm_row = next((i for i, row in enumerate(self.rows)
@@ -555,7 +604,22 @@ class Window(QWidget):
             for i, row in enumerate(self.rows)
             if row["strike"] == candidate["strike"]
         )
+        previous_rows = getattr(self, "_rendered_rows", [])
+        self._rendered_rows = []
+        now = datetime.now(timezone.utc)
         for i, row in enumerate(self.rows):
+            stale = {}
+            for side in ("ce", "pe"):
+                quote = row[side]
+                stale[side] = bool(data["source"] == "kite" and quote and
+                                   (data["mode"] != "LIVE" or
+                                    (now - datetime.fromisoformat(quote["as_of"])).total_seconds() > 10))
+            highlights = tuple(data[key]["label"] if data[key] and data[key]["strike"] == row["strike"]
+                               else None for key in ("best_ce", "best_pe"))
+            appearance = (row, i == self.atm_row, highlights, stale, data["source"])
+            self._rendered_rows.append(appearance)
+            if i < len(previous_rows) and appearance == previous_rows[i]:
+                continue
             pe_oi, pe_change, pe_ltp, pe_percent = self.metrics(row["pe"])
             values = [
                 *self.metrics(row["ce"]), f"{row['strike']:,.0f}",
@@ -573,24 +637,41 @@ class Window(QWidget):
                     if col in (0, 5):
                         item.setText(f"♛ {value}")
                     item.setForeground(QColor("#78ebff"))
-                    item.setToolTip(f"Simulated best {candidate['right']}")
+                    item.setToolTip(f"{candidate['label'].replace('_', ' ').title()} {candidate['right']}")
                 elif col == 4:
                     item.setBackground(QColor("#15364f"))
                 elif col in (1, 3, 7) and value.startswith("+"):
                     item.setForeground(QColor("#25dcff"))
+                if col in (2, 5) and data["source"] == "kite":
+                    side = "ce" if col == 2 else "pe"
+                    quote = row[side]
+                    if quote:
+                        stamp = datetime.fromisoformat(quote["as_of"])
+                        item.setToolTip(f"Exchange quote {stamp:%d %b %H:%M:%S} IST")
+                        if stale[side]:
+                            item.setForeground(QColor("#f1bb66"))
+                            item.setToolTip("Last available price · " + item.toolTip())
                 self.table.setItem(i, col, item)
         self.table.viewport().update()
         self.jump.setEnabled(self.atm_row is not None)
         self.chain_status.setText(
             f"Spot {number(spot)}"
-            if self.rows else "No demo chain"
+            if self.rows else "No chain available"
         )
         self.render_candidates(data)
-        timestamp = datetime.fromisoformat(data["as_of"])
-        self.status.setToolTip(
-            f"{data['source']} replay · {timestamp:%d %b %Y %H:%M:%S} IST "
-            f"· Session {data['market_session'].lower()}"
-        )
+        stamp = data["as_of"]
+        timestamp = (datetime.fromisoformat(stamp).astimezone(timezone(timedelta(hours=5, minutes=30)))
+                     if stamp else None)
+        mode = data["mode"]
+        self.status.setText(f"● {mode}  {timestamp:%H:%M:%S} IST" if timestamp and data["source"] == "kite"
+                            else f"● {mode}")
+        colors = {"LIVE": "#28dfff", "MOCK": "#f1bb66", "STALE": "#f1bb66",
+                  "CLOSED": "#bbd3e5", "UNAVAILABLE": "#ff777d"}
+        self.status.setStyleSheet(f"color: {colors[mode]};")
+        lines = [data["source"], f"Session {data['market_session'].lower()}"]
+        if timestamp:
+            lines.insert(1, f"Exchange data {timestamp:%d %b %Y %H:%M:%S} IST")
+        self.status.setToolTip(" · ".join(lines) + "\n" + "\n".join(data.get("warnings", [])))
         if center or self.auto_center.isChecked():
             QTimer.singleShot(0, self.center_atm)
         else:
@@ -616,7 +697,7 @@ class Window(QWidget):
             return
         quote = self.rows[row]["ce" if col < 4 else "pe"]
         if quote is not None:
-            self.calculator.select(quote, self.data["expiry"])
+            self.calculator.select(quote, self.data["expiry"], simulated=self.data["mode"] == "MOCK")
 
     def render_cards(self, data):
         while self.cards.count():
@@ -634,7 +715,13 @@ class Window(QWidget):
             heading.addWidget(Sparkline(index["sparkline"]))
             card.addLayout(heading)
             middle = QHBoxLayout()
-            middle.addWidget(label(number(index["spot"]), "quote"))
+            spot_label = label(number(index["spot"]), "quote")
+            if data["source"] == "kite" and index.get("as_of"):
+                stamp = datetime.fromisoformat(index["as_of"])
+                spot_label.setToolTip(f"Exchange quote {stamp:%d %b %H:%M:%S} IST")
+                if data["mode"] != "LIVE" or (datetime.now(timezone.utc) - stamp).total_seconds() > 10:
+                    spot_label.setStyleSheet("color:#f1bb66;")
+            middle.addWidget(spot_label)
             middle.addStretch()
             movement = number(change, signed=True)
             percent = number(index["pct_change"], signed=True, suffix="%")
@@ -656,7 +743,10 @@ class Window(QWidget):
         trend_header.addWidget(info)
         trend.addLayout(trend_header)
         trend_row = QHBoxLayout()
-        state = label(data["regime"]["state"].title(), "quote")
+        regime = data["regime"]
+        warmup = regime["state"] == "UNKNOWN" and regime["reason"].startswith("WARMUP:")
+        state = label("Warming up" if warmup else regime["state"].title(), "quote")
+        state.setToolTip(regime["reason"])
         state.setStyleSheet("color:#24d9ff;")
         trend_row.addWidget(state)
         trend_row.addStretch()
@@ -671,14 +761,16 @@ class Window(QWidget):
         self.candidate_title.setText(
             "◎  Best Options" + (f"  ({date.fromisoformat(expiry):%d %b %Y})" if expiry else "")
         )
-        self.candidate.setText("NO TRADE · insufficient directional data" if data["no_trade"] else "")
+        coverage = data["coverage"]
+        message = f"NO TRADE · {coverage:.0%} fresh quote coverage"
+        self.candidate.setText(message if data["no_trade"] else "")
         self.candidate.setVisible(data["no_trade"])
         for right, (card, title, subtitle, crown) in self.candidate_cards.items():
             candidate = data[f"best_{right.lower()}"]
             quote = next((row[right.lower()] for row in self.rows
                           if candidate and row["strike"] == candidate["strike"]), None)
             crown.setVisible(quote is not None)
-            crown.setText("♛ Watch PE" if candidate and candidate["label"] == "WATCH_ONLY"
+            crown.setText(f"♛ Watch {right}" if candidate and candidate["label"] == "WATCH_ONLY"
                           else f"♛ Best {right}")
             if quote is None:
                 title.setText("No candidate")
