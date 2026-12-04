@@ -25,6 +25,12 @@ from .kite_session import KiteSession, WindowsVault, exchange, import_session, l
 from .loopback import LoopbackFeed
 
 
+def desktop_calendar(path=None):
+    bundled = Sessions.from_file(Path(__file__).with_name("nse-sessions-2026-12.json"))
+    overrides = Sessions.from_file(Path(path) if path else None)
+    return Sessions({**bundled.dates, **overrides.dates})
+
+
 class LocalBackend:
     def __init__(self, session: KiteSession | None, sessions: Sessions):
         key = token_urlsafe(32)
@@ -150,7 +156,7 @@ class SessionDialog(QWidget):
         if not path:
             return
         try:
-            sessions = Sessions.from_file(Path(path))
+            sessions = desktop_calendar(path)
         except (OSError, TypeError, AttributeError, ValueError):
             self.message.setText("The calendar is invalid.")
             return
@@ -275,7 +281,7 @@ def main(argv=None):
     window = Window(None)
     path = args.session_file or window.settings.value("sessionCalendar") or os.getenv("MARKET_PULSE_SESSION_FILE")
     try:
-        sessions = Sessions.from_file(Path(path) if path else None)
+        sessions = desktop_calendar(path)
     except (OSError, TypeError, AttributeError, ValueError):
         sessions = Sessions({})
         QMessageBox.warning(window, "Exchange calendar", "The calendar could not be loaded.")

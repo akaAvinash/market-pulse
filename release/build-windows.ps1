@@ -21,10 +21,12 @@ Push-Location $Repo
 try {
     $ContractFixture = Join-Path $Repo "contracts/fixtures/snapshot.mock.json"
     $UiFixture = Join-Path $Repo "frontend/market_pulse/reference.mock.json"
+    $Calendar = Join-Path $Repo "frontend/market_pulse/nse-sessions-2026-12.json"
     & $Python -m PyInstaller --noconfirm --windowed --onedir --noupx --name MarketPulse `
         --paths frontend --paths backend `
         --add-data "${ContractFixture}:contracts/fixtures" `
         --add-data "${UiFixture}:market_pulse" `
+        --add-data "${Calendar}:market_pulse" `
         --hidden-import uvicorn.logging --hidden-import uvicorn.loops.asyncio `
         --hidden-import uvicorn.protocols.http.h11_impl --hidden-import uvicorn.lifespan.on `
         --hidden-import keyring.backends.Windows `

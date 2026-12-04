@@ -13,12 +13,12 @@ $env:PYTHONPATH = "frontend;backend"
 
 The desktop owns its loopback backend and shuts it down on exit. It starts in mock mode when no session has been saved. Import the local credential file or enter the API key and secret once. After setup, **Kite Session** immediately opens Zerodha login. Sign in, paste the request token or entire callback URL into the single field, then click **Connect**. The credentials are saved in Windows Credential Manager for the current user.
 
-Kite access tokens ordinarily expire at 06:00 IST the next day. Renew from the same dialog before the next trading session. The dialog also accepts an exchange-calendar JSON file. Unknown dates stay unverified and suppress rankings. The dated calendar in this directory is for the December 4, 2026 check. It is based on the NSE F&O holiday circular and the session hours in effect before the December 7 timing changes.
+Kite access tokens ordinarily expire at 06:00 IST the next day. Renew from the same dialog before trading opens. The desktop includes NSE index derivatives session dates from December 4 through December 31, 2026. From December 7, the calendar provides the earlier close for expiring index contracts. The contract expiry comes from Kite's instrument master. A calendar loaded in Settings overrides the supplied dates it contains and can extend coverage. Unknown dates stay unverified and suppress rankings.
 
 - [Kite token lifecycle](https://kite.trade/docs/connect/v3/user/#response-attributes)
 - [NSE 2026 F&O holidays](https://nsearchives.nseindia.com/content/circulars/FAOP71777.pdf)
 - [NSE market hours](https://betanseapi.nseindia.com/static/market-data/market-timings)
-- [NSE December 7 changes](https://betanseapi.nseindia.com/static/trade/continuous-markets-FAQs)
+- [NSE December 7 changes and expiring-contract trading hours, questions 2 and 13](https://nsearchives.nseindia.com/web/mediaattachment/2026-11/FAQs_for_CM_and_FO_FOR_CAS_2.0_20261109152618.pdf)
 
 ## Build and verify the installer
 

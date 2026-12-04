@@ -1,4 +1,5 @@
 import hashlib
+from datetime import date, datetime
 from urllib.parse import parse_qs
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -8,10 +9,27 @@ import pytest
 
 from market_pulse_backend.live import Sessions
 from market_pulse.__main__ import Window
-from market_pulse.desktop import Desktop, SessionDialog
+from market_pulse.desktop import Desktop, SessionDialog, desktop_calendar
 from market_pulse.kite_session import KiteSession, callback_token, exchange, import_session
 
 CALLBACK = "https://local.example/kite/callback?status=success&request_token=demo123"
+
+
+def test_bundled_calendar_handles_open_expiry_holiday_and_local_override(tmp_path):
+    calendar = desktop_calendar()
+    def state(stamp, expiry=None):
+        return calendar.state(datetime.fromisoformat(stamp + "+05:30"), expiry)[0]
+    assert state("2026-12-07T09:14:59") == "CLOSED"
+    assert state("2026-12-07T09:15:00") == "OPEN"
+    assert state("2026-12-08T15:30:00", date(2026, 12, 8)) == "CLOSED"
+    assert state("2026-12-08T15:30:00", date(2026, 12, 15)) == "OPEN"
+    assert state("2026-12-25T10:00:00") == "CLOSED"
+    assert state("2027-01-01T10:00:00") == "UNKNOWN"
+    override = tmp_path / "sessions.json"
+    override.write_text('{"2026-12-07": null}')
+    calendar = desktop_calendar(override)
+    assert state("2026-12-07T09:15:00") == "CLOSED"
+    assert state("2026-12-08T09:15:00") == "OPEN"
 
 
 @pytest.mark.parametrize("url", [

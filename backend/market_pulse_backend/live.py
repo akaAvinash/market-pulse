@@ -21,7 +21,7 @@ UNKNOWN = {"state": "UNKNOWN", "strength": None, "reason": "Session or quote fre
 class Sessions:
     """Only supplied, verified dates establish exchange state."""
 
-    dates: dict[date, tuple[datetime, datetime] | None]
+    dates: dict[date, tuple[datetime, ...] | None]
 
     @classmethod
     def from_file(cls, path: Path | None):
@@ -33,20 +33,24 @@ class Sessions:
                 if period is None:
                     dates[day] = None
                     continue
-                start, end = (datetime.fromisoformat(stamp) for stamp in period)
-                if (start.utcoffset() != IST.utcoffset(None)
-                        or end.utcoffset() != IST.utcoffset(None)
-                        or start.date() != day or end.date() != day or start >= end):
+                if not isinstance(period, list) or len(period) not in (2, 3):
+                    raise ValueError("Expected session open, close and optional expiring-contract close.")
+                times = tuple(datetime.fromisoformat(stamp) for stamp in period)
+                start, end = times[:2]
+                if (any(t.utcoffset() != IST.utcoffset(None) or t.date() != day for t in times)
+                        or start >= end or len(times) == 3 and not start < times[2] <= end):
                     raise ValueError("Session periods must be ordered and use the dated IST offset.")
-                dates[day] = (start, end)
+                dates[day] = times
         return cls(dates)
 
-    def state(self, now: datetime):
+    def state(self, now: datetime, expiry: date | None = None):
         if now.date() not in self.dates:
             return "UNKNOWN", None
         period = self.dates[now.date()]
-        if period is not None and period[0] <= now < period[1]:
-            return "OPEN", period[0]
+        if period is not None:
+            close = period[2] if expiry == now.date() and len(period) == 3 else period[1]
+            if period[0] <= now < close:
+                return "OPEN", period[0]
         return "CLOSED", None
 
 
@@ -130,7 +134,7 @@ class LiveFeed:
         with self.lock:
             if self.denied or self.master_day != day:
                 return None
-            state, _ = self.sessions.state(now)
+            state, _ = self.sessions.state(now, self.selected.get(underlying))
             snapshot = self.snapshots.get(underlying)
             if state == "CLOSED":
                 mode = "CLOSED"
@@ -163,7 +167,7 @@ class LiveFeed:
             failed = underlying in self.failed
             if self.previous_oi:
                 data["chain"] = self._with_oi_change(data["chain"], now.date())
-        state, _ = self.sessions.state(now)
+        state, _ = self.sessions.state(now, expiry)
         as_of = datetime.fromisoformat(data["as_of"])
         data.update(rank(data["chain"], spot=data["spot"], expiry=expiry, regime=data["regime"],
                          as_of=now, market_session=state if data["mode"] == "LIVE" else "UNKNOWN"))
@@ -369,7 +373,7 @@ class LiveFeed:
 
     def _build(self, market: MarketRead, underlying: str, expiry: date, *, cached_only=False, evaluate_at=None):
         now = evaluate_at or market.received_at
-        state, opened_at = self.sessions.state(now)
+        state, opened_at = self.sessions.state(now, expiry)
         index = next(quote for quote in market.indices if quote["underlying"] == underlying)
         spot = index["spot"]
         quote_at = exchange_time(index["as_of"]) if spot is not None else None
